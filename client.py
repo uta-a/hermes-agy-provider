@@ -32,13 +32,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from agent.acp_openai_bridge import (
-    StreamChunks,
-    completion_to_stream_chunks as _completion_to_stream_chunks,
-    extract_tool_calls_from_text as _extract_tool_calls_from_text,
-    render_tool_bridge_sections as _render_tool_bridge_sections,
-)
-
 logger = logging.getLogger(__name__)
 
 ACP_MARKER_BASE_URL = "acp://agy"
@@ -471,6 +464,8 @@ def format_messages_as_acp_prompt(
     tool_choice: Any = None,
 ) -> list[dict[str, Any]]:
     """Convert OpenAI ``messages`` + ``tools`` into ACP ``prompt`` content blocks."""
+    from agent.acp_openai_bridge import render_tool_bridge_sections as _render_tool_bridge_sections
+
     sections: list[str] = [*_PROMPT_PREAMBLE, *_render_tool_bridge_sections(tools, tool_choice)]
     transcript: list[str] = []
     attached_images: list[dict[str, Any]] = []
@@ -965,6 +960,11 @@ class AgyACPClient:
                 explicit_effort=resolved_effort,
                 timeout_seconds=timeout_seconds,
             )
+
+        from agent.acp_openai_bridge import (
+            completion_to_stream_chunks as _completion_to_stream_chunks,
+            extract_tool_calls_from_text as _extract_tool_calls_from_text,
+        )
 
         text, reasoning, usage = self._run_prompt_blocking(
             prompt_blocks,

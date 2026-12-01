@@ -7,25 +7,46 @@ re-spawning the CLI on every turn.
 
 from __future__ import annotations
 
+import os
+import shlex
 import shutil
 from typing import Any
 
 from providers import register_provider
 from providers.base import ProviderProfile
 
-from .client import (
-    ACP_MARKER_BASE_URL,
-    DEFAULT_AUX_MODEL,
-    FALLBACK_MODELS,
-    MODEL_ALIASES,
-    PROVIDER_NAME,
-    AgyACPClient,
-    resolve_agy_args,
-    resolve_agy_command,
+# Keep discovery-time imports stdlib-only: Hermes may scan provider profiles from a
+# lightweight interpreter without openai/pydantic installed. Load `.client` lazily.
+PROVIDER_NAME = "agy-acp"
+ACP_MARKER_BASE_URL = "acp://agy"
+DEFAULT_AUX_MODEL = "gemini-4-hydrogen"
+FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
 )
+MODEL_ALIASES: dict[str, str] = {
+    "neon": "gemini-4-neon",
+    "hydrogen": "gemini-4-hydrogen",
+    "carbon": "gemini-4-carbon",
+}
 
 _CONTEXT_LENGTH = 1_048_576
 _SUPPORTED_EFFORTS = ("low", "medium", "high", "xhigh")
+
+
+def _resolve_agy_command() -> str:
+    return (
+        os.getenv("HERMES_AGY_ACP_COMMAND", "").strip()
+        or os.getenv("AGY_CLI_PATH", "").strip()
+        or "agy"
+    )
+
+
+def _resolve_agy_args() -> list[str]:
+    raw = os.getenv("HERMES_AGY_ACP_ARGS", "").strip()
+    if raw:
+        return shlex.split(raw)
+    return ["acp", "--stdio", "--include-default-customizations=false"]
 
 
 class AgyACPProfile(ProviderProfile):
@@ -33,6 +54,8 @@ class AgyACPProfile(ProviderProfile):
 
     def create_client(self, **client_kwargs: Any) -> Any:
         """Build the persistent ACP stdio client instead of an HTTP client."""
+        from .client import AgyACPClient
+
         return AgyACPClient(**client_kwargs)
 
     def get_model_context_length(self, model: str) -> int | None:
@@ -63,7 +86,7 @@ class AgyACPProfile(ProviderProfile):
         return {}, {}
 
     def setup_status(self, **kwargs: Any) -> dict[str, Any] | None:
-        cmd = resolve_agy_command()
+        cmd = _resolve_agy_command()
         resolved = shutil.which(cmd)
         if not resolved:
             return {
@@ -77,7 +100,7 @@ class AgyACPProfile(ProviderProfile):
             "available": True,
             "logged_in": True,
             "plan": "Google Antigravity",
-            "detail": f"Using persistent ACP subprocess: {resolved} {' '.join(resolve_agy_args())}",
+            "detail": f"Using persistent ACP subprocess: {resolved} {' '.join(_resolve_agy_args())}",
             "login_command": "agy acp --login",
         }
 
@@ -116,7 +139,7 @@ class AgyACPProfile(ProviderProfile):
         except Exception:
             return None
 
-    def _build_probe_client(self) -> AgyACPClient | None:
+    def _build_probe_client(self) -> Any:
         try:
             from hermes_cli.auth import resolve_external_process_provider_credentials
 

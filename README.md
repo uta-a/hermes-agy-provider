@@ -17,7 +17,13 @@ Hermes Agent で Google Antigravity (`agy`) を **常駐 ACP サブプロセス 
 
 ## インストール
 
-### 方法 1: `$HERMES_HOME/plugins/model-providers/` にリンク（推奨）
+### 方法 1: `hermes plugins install` で GitHub から導入（一番簡単）
+
+```bash
+hermes plugins install uta-a/hermes-agy-provider --enable
+```
+
+### 方法 2: ローカルクローンから `$HERMES_HOME/plugins/model-providers/` にリンク
 
 Windows (PowerShell):
 
@@ -31,7 +37,7 @@ Windows (PowerShell):
 .\install.ps1 -Copy
 ```
 
-### 方法 2: pip (editable) インストール
+### 方法 3: pip (editable) インストール
 
 ```bash
 pip install -e .
