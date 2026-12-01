@@ -5,7 +5,7 @@ Hermes Agent で Google Antigravity (`agy`) を **常駐 ACP サブプロセス 
 ## 主な特徴
 
 - **常駐 ACP サブプロセス**: `agy acp --stdio --include-default-customizations=false` を1回起動してプロセス内に常駐させ、ターンごとのプロセス起動・初期化オーバーヘッドを削減します。
-- **マルチセッション多重化 & 自動復旧**: 1つの常駐 `agy acp` プロセス上で JSON-RPC 2.0 ID と `sessionId` により複数リクエスト（メイン会話＋補助タスク等）を同時処理できます。完了セッションは `session/close` で解放し、子プロセスが予期せず終了した場合は自動で再起動します。
+- **マルチセッション多重化 & プロンプトキャッシュ最適化**: 1つの常駐 `agy acp` プロセス上で JSON-RPC 2.0 ID と `sessionId` により複数リクエストを同時処理できます。同じ会話の続きでは ACP `sessionId` を再利用して差分メッセージのみ送信することでバックエンドのプロンプトキャッシュ（約 85%+）を効かせ、巻き戻し・圧縮・新規会話時は自動で新しいセッションへ切り替えます。子プロセス異常終了時は自動再起動します。
 - **モデルとエフォートの完全分離**:
   - モデルはモデル名のみ指定: `gemini-4-neon` (エイリアス `neon`), `gemini-4-hydrogen` (エイリアス `hydrogen`)
   - 思考エフォート (`thought_level`) は Hermes 側の `agent.reasoning_effort` や `/reasoning <low|medium|high|xhigh>` で個別に設定（ACP `session/set_config_option` で `model` と `thought_level` を独立送信）
@@ -70,6 +70,7 @@ agent:
 | `HERMES_AGY_ACP_COMMAND` / `AGY_CLI_PATH` | `agy` | 起動する `agy` 実行ファイルのパス |
 | `HERMES_AGY_ACP_ARGS` | `acp --stdio --include-default-customizations=false` | `agy` に渡す引数（`shlex.split` で分割） |
 | `HERMES_AGY_THOUGHT_LEVEL` | (未設定) | Hermes から `reasoning_effort` が渡されない場合のデフォルト `thought_level` (`low`/`medium`/`high`/`xhigh`) |
+| `HERMES_AGY_REUSE_SESSION` | `1` | `1` で同一会話の ACP セッションを再利用（キャッシュ有効）、`0` でターンごとに新規セッション |
 | `HERMES_AGY_ONLY_NEON_HYDROGEN` | `false` | `1` / `true` にするとモデル一覧を Neon / Hydrogen のみに絞る |
 
 ## テスト

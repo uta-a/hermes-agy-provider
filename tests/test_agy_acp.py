@@ -138,7 +138,8 @@ MOCK_ACP_SERVER = textwrap.dedent(
                         "content": {"type": "text", "text": "thinking..."},
                     },
                 }})
-                for part in [f"pid={os.getpid()} ", f"model={model} ", f"effort={effort}"]:
+                is_delta = "Conversation transcript:" not in prompt_text
+                for part in [f"pid={os.getpid()} ", f"sid={sid} ", f"delta={int(is_delta)} ", f"model={model} ", f"effort={effort}"]:
                     send({"jsonrpc": "2.0", "method": "session/update", "params": {
                         "sessionId": sid,
                         "update": {
@@ -351,6 +352,40 @@ class TestAgyACPClient(unittest.TestCase):
         self.assertIn("result_ok", prompt_text)
         self.assertEqual(len(blocks), 2)
         self.assertEqual(blocks[1], {"type": "image", "mimeType": "image/png", "data": "iVBORw0KGgo="})
+
+    def test_sticky_session_reuse_sends_delta_and_rebuilds_on_rewind(self):
+        client = self._make_client()
+
+        # Turn 1: fresh session with full transcript
+        m1 = [
+            {"role": "system", "content": "You are helpful."},
+            {"role": "user", "content": "turn 1"},
+        ]
+        r1 = client.chat.completions.create(model="gemini-4-neon", reasoning_effort="low", messages=m1)
+        sid1 = client.last_session_id
+        self.assertIsNotNone(sid1)
+        self.assertIn("delta=0", r1.choices[0].message.content)
+
+        # Turn 2: continuation of the same conversation -> reuses sid1 and sends delta only
+        m2 = m1 + [
+            {"role": "assistant", "content": r1.choices[0].message.content},
+            {"role": "user", "content": "turn 2"},
+        ]
+        r2 = client.chat.completions.create(model="gemini-4-neon", reasoning_effort="high", messages=m2)
+        sid2 = client.last_session_id
+        self.assertEqual(sid2, sid1)
+        self.assertIn("delta=1", r2.choices[0].message.content)
+        self.assertIn("effort=high", r2.choices[0].message.content)
+
+        # Turn 3: rewind / unrelated conversation -> opens a new session with full transcript
+        m3 = [
+            {"role": "system", "content": "Different system prompt."},
+            {"role": "user", "content": "new chat"},
+        ]
+        r3 = client.chat.completions.create(model="gemini-4-hydrogen", reasoning_effort="medium", messages=m3)
+        sid3 = client.last_session_id
+        self.assertNotEqual(sid3, sid1)
+        self.assertIn("delta=0", r3.choices[0].message.content)
 
 
 if __name__ == "__main__":
