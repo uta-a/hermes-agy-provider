@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-agy-provider"
+version = "1.0.0"
+description = "Hermes Agent model-provider plugin for Google Antigravity (agy) via persistent ACP subprocess"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.entry-points."hermes_agent.plugins"]
+agy-acp = "hermes_agy_provider:register"
+
+[tool.setuptools]
+packages = ["hermes_agy_provider"]
+
+[tool.setuptools.package-dir]
+hermes_agy_provider = "."

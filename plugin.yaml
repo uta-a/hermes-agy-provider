@@ -1,0 +1,5 @@
+name: agy-acp-provider
+kind: model-provider
+version: 1.0.0
+description: Google Antigravity (agy) via persistent ACP subprocess (Gemini 4 Neon & Hydrogen)
+author: uta-a
